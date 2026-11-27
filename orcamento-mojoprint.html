@@ -28,6 +28,15 @@ button.sec:hover{background:#f3f1ea}
 button.rem{width:auto;margin:0;padding:4px 10px;font-size:13px;font-weight:400;background:#fff;color:var(--verde);border:1px solid var(--linha)}
 button.rem:disabled{opacity:.4;cursor:default}
 .resumo{margin-top:14px;border-top:1px solid var(--linha);padding-top:10px;display:flex;justify-content:space-between;font-weight:700;color:var(--verde);font-size:17px}
+.cor{display:grid;grid-template-columns:1fr 90px auto;gap:8px;align-items:center;margin-top:8px}
+.compras{margin-top:16px;border:1px solid var(--linha);border-radius:8px;padding:12px;background:#fcfbf8}
+.compras b.t{color:var(--verde)}
+.compra{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:14px;border-bottom:1px solid var(--linha)}
+.compra.total{font-weight:700;color:var(--verde);border-bottom:0}
+.acoes{display:flex;gap:8px;margin-top:8px}
+.dist{margin-top:6px;font-size:13px}
+.dist.ok{color:var(--verde)}
+.dist.aviso{color:#a2432b;font-weight:700}
 details{margin-top:14px}
 summary{cursor:pointer;font-size:14px;color:var(--verde);font-weight:700}
 .folha{background:var(--papel);border:1px solid var(--linha);padding:40px 44px;min-height:700px;display:flex;flex-direction:column}
@@ -50,7 +59,7 @@ tfoot td{background:#f3f1ea;font-weight:700;font-size:15px;color:var(--verde)}
   body{background:#fff}
   .painel{display:none}
   .app{display:block;padding:0;max-width:none}
-  .folha{border:0;padding:12mm 12mm 5mm;min-height:296mm;background:#fff}
+  .folha{border:0;padding:12mm 12mm 8mm;min-height:296mm;background:#fff}
   .cond{padding-top:24px}
   .cond .linha:last-child{padding-bottom:0;border-bottom:0}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -73,6 +82,7 @@ tfoot td{background:#f3f1ea;font-weight:700;font-size:15px;color:var(--verde)}
   <button id="add" type="button" class="sec">+ Adicionar peça</button>
 
   <div class="resumo"><span>Total geral</span><span id="rGeral">—</span></div>
+  <div class="compras"><b class="t">Material a comprar</b> <span class="dica">(só para você, não vai no PDF)</span><div id="compras"></div></div>
   <button id="pdf" type="button">Gerar PDF</button>
   <p class="dica" style="margin-top:8px">Na janela que abrir, escolha “Salvar como PDF” como destino.</p>
 
@@ -132,11 +142,14 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const n = v => { const x = parseFloat(String(v).replace(',', '.')); return isNaN(x) || x < 0 ? 0 : x; };
 const brl = v => 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-const nova = (produto, material) => ({produto, material, h: '2', min: '0', g: '100', q: '1'});
+const gr = v => (Math.round(v * 10) / 10).toLocaleString('pt-BR') + ' g';
+const nova = (produto, material) => ({produto, material, h: '2', min: '0', q: '1', total: '100', cores: [{nome: '', g: '100'}]});
 let itens = [nova('Porta-Celular', 'PLA multicolorido')];
 
 function desenhar() {
-  $('lista').innerHTML = itens.map((it, i) => `
+  $('lista').innerHTML = itens.map((it, i) => {
+    const unica = it.cores.length < 2;
+    return `
     <div class="cartao">
       <div class="topo"><b>Peça ${i + 1}</b>
         <button type="button" class="rem" data-rem="${i}" ${itens.length < 2 ? 'disabled' : ''}>Remover</button></div>
@@ -147,23 +160,58 @@ function desenhar() {
         <div><label>Minutos</label><input type="number" min="0" max="59" step="1" inputmode="decimal" data-i="${i}" data-k="min" value="${esc(it.min)}"></div>
       </div>
       <div class="dupla">
-        <div><label>Gramas por peça</label><input type="number" min="0" step="0.1" inputmode="decimal" data-i="${i}" data-k="g" value="${esc(it.g)}"></div>
+        <div><label>Peso total por peça (g)</label><input type="number" min="0" step="0.1" inputmode="decimal" data-i="${i}" data-k="total" value="${esc(it.total)}"></div>
         <div><label>Quantidade</label><input type="number" min="1" step="1" inputmode="numeric" data-i="${i}" data-k="q" value="${esc(it.q)}"></div>
       </div>
+      <label>Divisão do peso por cor (g)</label>
+      ${it.cores.map((c, j) => `
+        <div class="cor">
+          <input data-i="${i}" data-c="${j}" data-k="nome" value="${esc(c.nome)}" placeholder="Cor (ex.: preto)">
+          <input type="number" min="0" step="0.1" inputmode="decimal" data-i="${i}" data-c="${j}" data-k="g" value="${esc(unica ? it.total : c.g)}" aria-label="Gramas" ${unica ? 'disabled' : ''}>
+          <button type="button" class="rem" data-remcor="${i}:${j}" aria-label="Remover cor" ${unica ? 'disabled' : ''}>×</button>
+        </div>`).join('')}
+      <div class="acoes">
+        <button type="button" class="rem" data-addcor="${i}">+ Cor</button>
+        ${unica ? '' : `<button type="button" class="rem" data-igual="${i}">Dividir igual</button>`}
+      </div>
+      <div class="dist" id="dist${i}"></div>
       <div class="res" id="res${i}"></div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
 function atualizar() {
   const fator = 1 + n($('margem').value) / 100;
   let geral = 0;
+  const mat = {};
   const linhas = itens.map((it, i) => {
     const horas = n(it.h) + n(it.min) / 60;
-    const custo = n(it.g) / 1000 * n($('kg').value) + horas * n($('hora').value);
+    const total = n(it.total);
+    const unica = it.cores.length < 2;
+    const efet = unica ? [{nome: it.cores[0].nome, g: it.total}] : it.cores;
+    const custo = total / 1000 * n($('kg').value) + horas * n($('hora').value);
     const unit = Math.round(custo * fator * 100) / 100;
     const q = Math.max(1, Math.round(n(it.q)) || 1);
     const tot = Math.round(unit * q * 100) / 100;
     geral += tot;
+    efet.forEach(c => {
+      const nome = String(c.nome).trim() || 'Sem nome';
+      const k = nome.toLowerCase();
+      (mat[k] = mat[k] || {nome, g: 0}).g += n(c.g) * q;
+    });
+    if (unica) {
+      const el = document.querySelector(`[data-i="${i}"][data-c="0"][data-k="g"]`);
+      if (el) el.value = it.total;
+    }
+    const d = $('dist' + i);
+    if (unica) { d.textContent = ''; d.className = 'dist'; }
+    else {
+      const soma = it.cores.reduce((a, c) => a + n(c.g), 0);
+      const dif = Math.round((total - soma) * 10) / 10;
+      if (dif === 0) { d.textContent = 'A divisão confere com o peso total.'; d.className = 'dist ok'; }
+      else if (dif > 0) { d.textContent = 'Faltam ' + gr(dif) + ' para completar o peso total.'; d.className = 'dist aviso'; }
+      else { d.textContent = 'Passou ' + gr(-dif) + ' do peso total.'; d.className = 'dist aviso'; }
+    }
     $('res' + i).textContent = 'Custo ' + brl(custo) + ' · Unitário ' + brl(unit) + ' · Total ' + brl(tot);
     return `<tr><td><b>${q}</b></td><td><b>${esc(it.produto || 'Peça ' + (i + 1))}</b><small>${esc(it.material)}</small></td><td>${brl(unit)}</td><td><b>${brl(tot)}</b></td></tr>`;
   });
@@ -171,6 +219,16 @@ function atualizar() {
   $('corpo').innerHTML = linhas.join('');
   $('sGeral').textContent = brl(geral);
   $('rGeral').textContent = brl(geral);
+
+  const lista = Object.values(mat).filter(x => x.g > 0);
+  let rolos = 0;
+  $('compras').innerHTML = lista.length
+    ? lista.map(x => {
+        const r = Math.ceil(x.g / 1000 - 1e-9);
+        rolos += r;
+        return `<div class="compra"><span>${esc(x.nome)}</span><span>${gr(x.g)} → <b>${r} ${r === 1 ? 'rolo' : 'rolos'}</b></span></div>`;
+      }).join('') + `<div class="compra total"><span>Total</span><span>${rolos} ${rolos === 1 ? 'rolo' : 'rolos'} de 1 kg</span></div>`
+    : '<p class="dica">Preencha o peso total.</p>';
 
   $('sProposta').textContent = $('proposta').value;
   $('sWhats').textContent = $('whats').value;
@@ -185,13 +243,31 @@ function atualizar() {
 $('lista').addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.i === undefined) return;
-  itens[+t.dataset.i][t.dataset.k] = t.value;
+  const it = itens[+t.dataset.i];
+  if (t.dataset.c !== undefined) it.cores[+t.dataset.c][t.dataset.k] = t.value;
+  else it[t.dataset.k] = t.value;
   atualizar();
 });
 $('lista').addEventListener('click', e => {
-  const b = e.target.closest('[data-rem]');
-  if (!b || itens.length < 2) return;
-  itens.splice(+b.dataset.rem, 1);
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.rem !== undefined) {
+    if (itens.length < 2) return;
+    itens.splice(+b.dataset.rem, 1);
+  } else if (b.dataset.addcor !== undefined) {
+    const it = itens[+b.dataset.addcor];
+    if (it.cores.length < 2) it.cores[0].g = it.total;
+    it.cores.push({nome: '', g: '0'});
+  } else if (b.dataset.remcor !== undefined) {
+    const [i, j] = b.dataset.remcor.split(':').map(Number);
+    if (itens[i].cores.length < 2) return;
+    itens[i].cores.splice(j, 1);
+  } else if (b.dataset.igual !== undefined) {
+    const it = itens[+b.dataset.igual];
+    const t = n(it.total), k = it.cores.length;
+    const parte = Math.floor(t / k * 10) / 10;
+    it.cores.forEach((c, j) => { c.g = String(j < k - 1 ? parte : Math.round((t - parte * (k - 1)) * 10) / 10); });
+  } else return;
   desenhar(); atualizar();
 });
 $('add').addEventListener('click', () => {
