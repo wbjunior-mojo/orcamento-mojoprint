@@ -104,6 +104,8 @@ tfoot td{background:#f3f1ea;font-weight:700;font-size:15px;color:var(--verde)}
     <input id="prazo" value="15 dias após a confirmação.">
     <label for="pagto">Pagamento</label>
     <input id="pagto" value="50% de sinal na aprovação e o restante na entrega.">
+    <label for="pix">Chave Pix</label>
+    <input id="pix" value="" placeholder="Digite a chave Pix">
     <label for="frete">Frete</label>
     <input id="frete" value="Não incluso.">
     <label for="obs">Observação</label>
@@ -130,6 +132,7 @@ tfoot td{background:#f3f1ea;font-weight:700;font-size:15px;color:var(--verde)}
     <div class="titulo" style="margin-top:0">CONDIÇÕES</div>
     <div class="linha"><b>Prazo de produção</b><span id="sPrazo"></span></div>
     <div class="linha"><b>Pagamento</b><span id="sPagto"></span></div>
+    <div class="linha" id="linhaPix" style="display:none"><b>Chave Pix</b><span id="sPix"></span></div>
     <div class="linha"><b>Frete</b><span id="sFrete"></span></div>
     <div class="linha"><b>Observação</b><span id="sObs"></span></div>
   </div>
@@ -235,6 +238,8 @@ function atualizar() {
   $('sInsta').textContent = $('insta').value;
   $('sPrazo').textContent = $('prazo').value;
   $('sPagto').textContent = $('pagto').value;
+  $('sPix').textContent = $('pix').value;
+  $('linhaPix').style.display = $('pix').value.trim() ? '' : 'none';
   $('sFrete').textContent = $('frete').value;
   $('sObs').textContent = $('obs').value;
   document.title = 'Orçamento ' + $('proposta').value;
